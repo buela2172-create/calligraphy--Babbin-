@@ -60,6 +60,11 @@ const state = {
     { x: 640, y: 340, done: false },
     { x: 720, y: H / 2, done: false },
   ],
+  inkSpills: [
+    { x: 310, y: 270, radius: 42 },
+    { x: 560, y: 320, radius: 48 },
+    { x: 490, y: 120, radius: 36 },
+  ],
   wind: {
     x: 0,
     y: 0,
@@ -273,6 +278,23 @@ function update(dt) {
   p.x = Math.max(margin, Math.min(W - margin, p.x));
   p.y = Math.max(margin, Math.min(H - margin, p.y));
 
+  // Ink spills block the player's path
+  for (const spill of state.inkSpills) {
+    const dx = p.x - spill.x;
+    const dy = p.y - spill.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = p.radius + spill.radius;
+    if (dist > 0 && dist < minDist) {
+      const overlap = minDist - dist;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      p.x += nx * overlap;
+      p.y += ny * overlap;
+      p.vx *= 0.4;
+      p.vy *= 0.4;
+    }
+  }
+
   // Temperature cycle: oscillates between Cold (-1) and Hot (+1)
   state.temperature.phase += dt * 0.45;
   state.temperature.value = Math.sin(state.temperature.phase);
@@ -440,6 +462,33 @@ function drawParchmentGrid() {
   ctx.lineWidth = 2;
   ctx.strokeRect(20, 20, W - 40, H - 40);
   ctx.restore();
+}
+
+function drawInkSpills() {
+  for (const spill of state.inkSpills) {
+    ctx.save();
+    ctx.translate(spill.x, spill.y);
+
+    // Outer bleed
+    ctx.fillStyle = "rgba(30, 25, 21, 0.22)";
+    ctx.beginPath();
+    ctx.arc(0, 0, spill.radius + 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main sumi ink puddle
+    ctx.fillStyle = "rgba(26, 21, 18, 0.88)";
+    ctx.beginPath();
+    ctx.arc(0, 0, spill.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glossy highlight
+    ctx.fillStyle = "rgba(244, 234, 210, 0.14)";
+    ctx.beginPath();
+    ctx.arc(-spill.radius * 0.28, -spill.radius * 0.28, spill.radius * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
 }
 
 function drawSeamPattern() {
@@ -610,6 +659,7 @@ function drawPlayer() {
 function render() {
   ctx.clearRect(0, 0, W, H);
   drawParchmentGrid();
+  drawInkSpills();
   drawSeamPattern();
   drawSeal();
 
