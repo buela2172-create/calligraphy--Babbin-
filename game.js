@@ -30,6 +30,41 @@ function createBobbin(x, y, wound = 0.75) {
   };
 }
 
+const LEVELS = [
+  {
+    name: "Level 1: First Thread",
+    playerStart: { x: 150, y: H / 2 },
+    bobbins: [{ x: 330, y: H / 2, wound: 0.85 }],
+    seal: { x: 740, y: H / 2 },
+    seamPattern: [
+      { x: 330, y: H / 2 },
+      { x: 460, y: 185 },
+      { x: 600, y: 185 },
+      { x: 740, y: H / 2 },
+    ],
+    inkSpills: [{ x: 520, y: 340, radius: 38 }],
+  },
+  {
+    name: "Level 2: Ink Garden",
+    playerStart: { x: 130, y: H / 2 },
+    bobbins: [{ x: 270, y: H / 2, wound: 0.85 }],
+    seal: { x: 760, y: H / 2 },
+    seamPattern: [
+      { x: 270, y: H / 2 },
+      { x: 400, y: 145 },
+      { x: 530, y: 270 },
+      { x: 650, y: 145 },
+      { x: 760, y: H / 2 },
+    ],
+    inkSpills: [
+      { x: 340, y: 340, radius: 42 },
+      { x: 470, y: 160, radius: 36 },
+      { x: 590, y: 350, radius: 44 },
+      { x: 670, y: 270, radius: 34 },
+    ],
+  },
+];
+
 const state = {
   level: 1,
   levelComplete: false,
@@ -80,21 +115,25 @@ const state = {
   inkStrokes: [],
 };
 
-function resetGame() {
+function loadLevel(levelNum) {
+  const cfg = LEVELS[levelNum - 1] || LEVELS[0];
+  state.level = levelNum;
   state.levelComplete = false;
-  state.player.x = 150;
-  state.player.y = H / 2;
+  state.player.x = cfg.playerStart.x;
+  state.player.y = cfg.playerStart.y;
   state.player.vx = 0;
   state.player.vy = 0;
 
-  state.bobbins = [createBobbin(330, H / 2, 0.85)];
+  state.bobbins = cfg.bobbins.map((b) => createBobbin(b.x, b.y, b.wound));
   state.activeBobbinIndex = 0;
   state.spoolEnergy = state.maxSpoolEnergy;
 
+  state.seal.x = cfg.seal.x;
+  state.seal.y = cfg.seal.y;
   state.seal.activated = false;
-  state.seamPattern.forEach((node) => {
-    node.done = false;
-  });
+  state.seamPattern = cfg.seamPattern.map((n) => ({ x: n.x, y: n.y, done: false }));
+  state.inkSpills = cfg.inkSpills.map((s) => ({ ...s }));
+
   state.wind.x = 0;
   state.wind.y = 0;
   state.wind.label = "Calm";
@@ -105,6 +144,10 @@ function resetGame() {
   state.inkTrail = [];
   state.inkStrokes = [];
   updateHUD();
+}
+
+function resetGame() {
+  loadLevel(state.level);
 }
 
 function getActiveBobbin() {
@@ -195,6 +238,10 @@ window.addEventListener("keydown", (e) => {
   }
   if (code === "KeyR" && !e.repeat) {
     resetGame();
+  }
+  if ((code === "KeyN" || code === "Enter") && !e.repeat && state.levelComplete) {
+    const next = state.level < LEVELS.length ? state.level + 1 : 1;
+    loadLevel(next);
   }
   keys.add(code);
 });
@@ -707,11 +754,15 @@ function render() {
     ctx.fillStyle = "#f4ead2";
     ctx.font = "700 26px 'Cinzel', Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText("Level 1 Complete!", W / 2, H / 2 - 10);
+    ctx.fillText(`Level ${state.level} Complete!`, W / 2, H / 2 - 10);
 
     ctx.fillStyle = "#e8d8b5";
     ctx.font = "500 17px 'Cormorant Garamond', Georgia, serif";
-    ctx.fillText("Press R to replay the scroll", W / 2, H / 2 + 24);
+    const prompt =
+      state.level < LEVELS.length
+        ? "Press N / Enter for Level 2, or R to replay"
+        : "Press R to replay, or N for Level 1";
+    ctx.fillText(prompt, W / 2, H / 2 + 24);
     ctx.restore();
   }
 }
