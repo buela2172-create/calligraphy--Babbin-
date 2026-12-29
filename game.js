@@ -16,8 +16,9 @@ const state = {
     vx: 0,
     vy: 0,
     radius: 16,
-    speed: 0.62,
-    friction: 0.86,
+    accel: 1650,
+    maxSpeed: 290,
+    damping: 10,
     facing: 0,
   },
   bobbin: {
@@ -83,7 +84,14 @@ window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
 });
 
-function update() {
+function lerpAngle(current, target, factor) {
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * factor;
+}
+
+function update(dt) {
   const p = state.player;
   const b = state.bobbin;
   const s = state.seal;
@@ -99,9 +107,11 @@ function update() {
     const len = Math.hypot(ax, ay);
     ax /= len;
     ay /= len;
-    p.vx += ax * p.speed;
-    p.vy += ay * p.speed;
-    p.facing = Math.atan2(ay, ax);
+    p.vx += ax * p.accel * dt;
+    p.vy += ay * p.accel * dt;
+
+    const targetAngle = Math.atan2(ay, ax);
+    p.facing = lerpAngle(p.facing, targetAngle, Math.min(1, dt * 14));
 
     if (Math.random() < 0.45) {
       state.inkTrail.push({
@@ -111,12 +121,21 @@ function update() {
         alpha: 0.35,
       });
     }
+  } else {
+    const damp = Math.exp(-p.damping * dt);
+    p.vx *= damp;
+    p.vy *= damp;
   }
 
-  p.vx *= p.friction;
-  p.vy *= p.friction;
-  p.x += p.vx;
-  p.y += p.vy;
+  // Clamp to maxSpeed
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed > p.maxSpeed) {
+    p.vx = (p.vx / speed) * p.maxSpeed;
+    p.vy = (p.vy / speed) * p.maxSpeed;
+  }
+
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
 
   // Keep player inside parchment margins
   const margin = 36;
@@ -313,8 +332,12 @@ function render() {
   drawPlayer();
 }
 
-function loop() {
-  update();
+let lastTime = performance.now();
+
+function loop(now = performance.now()) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
   render();
   requestAnimationFrame(loop);
 }
