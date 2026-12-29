@@ -8,6 +8,7 @@ const tempPill = document.getElementById("temp-pill");
 const inkPill = document.getElementById("ink-pill");
 const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
+const progressPill = document.getElementById("progress-pill");
 const levelBar = document.getElementById("level-bar");
 
 const W = canvas.width;
@@ -136,11 +137,40 @@ const LEVELS = [
   },
 ];
 
-const STORAGE_KEY = "calligraphy_bobbin_unlocked";
+const PROGRESS_KEY = "calligraphy_bobbin_progress";
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedLevel: Math.max(1, Number(parsed.unlockedLevel) || 1),
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+        currentLevel: Math.max(1, Number(parsed.currentLevel) || 1),
+      };
+    }
+  } catch (_) {}
+  return { unlockedLevel: 1, completedLevels: [], currentLevel: 1 };
+}
+
+function saveProgress() {
+  localStorage.setItem(
+    PROGRESS_KEY,
+    JSON.stringify({
+      unlockedLevel: state.unlockedLevel,
+      completedLevels: state.completedLevels,
+      currentLevel: state.level,
+    })
+  );
+}
+
+const saved = loadProgress();
 
 const state = {
-  level: 1,
-  unlockedLevel: Math.max(1, Number(localStorage.getItem(STORAGE_KEY)) || 1),
+  level: Math.min(saved.currentLevel, saved.unlockedLevel),
+  unlockedLevel: saved.unlockedLevel,
+  completedLevels: saved.completedLevels,
   levelComplete: false,
   player: {
     x: 150,
@@ -194,10 +224,14 @@ function renderLevelBar() {
   levelBar.innerHTML = "";
   LEVELS.forEach((_, idx) => {
     const num = idx + 1;
+    const isDone = state.completedLevels.includes(num);
     const btn = document.createElement("button");
     btn.className = "level-btn" + (state.level === num ? " active" : "");
     btn.disabled = num > state.unlockedLevel;
-    btn.textContent = num <= state.unlockedLevel ? `Level ${num}` : `Level ${num} 🔒`;
+    btn.textContent =
+      num <= state.unlockedLevel
+        ? `Level ${num}${isDone ? " ✓" : ""}`
+        : `Level ${num} 🔒`;
     btn.addEventListener("click", () => {
       if (num <= state.unlockedLevel) loadLevel(num);
     });
@@ -235,6 +269,7 @@ function loadLevel(levelNum) {
   state.windStreaks = [];
   state.inkTrail = [];
   state.inkStrokes = [];
+  saveProgress();
   updateHUD();
   renderLevelBar();
 }
@@ -260,6 +295,9 @@ function updateHUD() {
   seamPill.textContent =
     seamDone === seamTotal ? "Seam: Complete!" : `Seam: ${seamDone} / ${seamTotal}`;
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
+  if (progressPill) {
+    progressPill.textContent = `Progress: ${state.completedLevels.length} / ${LEVELS.length}`;
+  }
 }
 
 window.addEventListener("keydown", (e) => {
@@ -552,14 +590,18 @@ function update(dt) {
     }
   }
 
-  // Check level completion & unlock next level
+  // Check level completion & save progress
   if (!state.levelComplete && state.seal.activated && state.seamPattern.every((n) => n.done)) {
     state.levelComplete = true;
+    if (!state.completedLevels.includes(state.level)) {
+      state.completedLevels.push(state.level);
+    }
     if (state.level >= state.unlockedLevel && state.level < LEVELS.length) {
       state.unlockedLevel = state.level + 1;
-      localStorage.setItem(STORAGE_KEY, String(state.unlockedLevel));
-      renderLevelBar();
     }
+    saveProgress();
+    updateHUD();
+    renderLevelBar();
   }
   s.pulse += 0.05;
 
@@ -877,6 +919,5 @@ function loop(now = performance.now()) {
   requestAnimationFrame(loop);
 }
 
-updateHUD();
-renderLevelBar();
+loadLevel(state.level);
 loop();
