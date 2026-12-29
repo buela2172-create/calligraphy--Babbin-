@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const statusPill = document.getElementById("status-pill");
+const windPill = document.getElementById("wind-pill");
 const inkPill = document.getElementById("ink-pill");
 const sealPill = document.getElementById("seal-pill");
 
@@ -47,6 +48,13 @@ const state = {
     activated: false,
     pulse: 0,
   },
+  wind: {
+    x: 0,
+    y: 0,
+    strength: 0.12,
+    label: "Calm",
+  },
+  windStreaks: [],
   inkTrail: [],
   inkStrokes: [],
 };
@@ -61,6 +69,10 @@ function resetGame() {
   state.activeBobbinIndex = 0;
 
   state.seal.activated = false;
+  state.wind.x = 0;
+  state.wind.y = 0;
+  state.wind.label = "Calm";
+  state.windStreaks = [];
   state.inkTrail = [];
   state.inkStrokes = [];
   updateHUD();
@@ -74,6 +86,7 @@ function updateHUD() {
   const b = getActiveBobbin();
   const pct = Math.round(b.wound * 100);
   statusPill.textContent = b.tethered ? `Thread: Tethered (${pct}%)` : `Thread: Ready (${pct}%)`;
+  windPill.textContent = `Wind: ${state.wind.label}`;
   inkPill.textContent = b.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
 }
@@ -113,6 +126,36 @@ window.addEventListener("keydown", (e) => {
     state.bobbins.forEach((b) => {
       b.inkActive = nextInk;
     });
+    updateHUD();
+  }
+  if (code === "KeyI" && !e.repeat) {
+    state.wind.x = 0;
+    state.wind.y = -1;
+    state.wind.label = "North";
+    updateHUD();
+  }
+  if (code === "KeyK" && !e.repeat) {
+    state.wind.x = 0;
+    state.wind.y = 1;
+    state.wind.label = "South";
+    updateHUD();
+  }
+  if (code === "KeyJ" && !e.repeat) {
+    state.wind.x = -1;
+    state.wind.y = 0;
+    state.wind.label = "West";
+    updateHUD();
+  }
+  if (code === "KeyL" && !e.repeat) {
+    state.wind.x = 1;
+    state.wind.y = 0;
+    state.wind.label = "East";
+    updateHUD();
+  }
+  if (code === "KeyU" && !e.repeat) {
+    state.wind.x = 0;
+    state.wind.y = 0;
+    state.wind.label = "Calm";
     updateHUD();
   }
   if (code === "KeyR" && !e.repeat) {
@@ -241,6 +284,10 @@ function update(dt) {
     const prevBx = b.x;
     const prevBy = b.y;
 
+    // Apply wind force to bobbin
+    b.vx += state.wind.x * state.wind.strength;
+    b.vy += state.wind.y * state.wind.strength;
+
     b.vx *= b.friction;
     b.vy *= b.friction;
     b.x += b.vx;
@@ -274,6 +321,25 @@ function update(dt) {
     }
   }
   s.pulse += 0.05;
+
+  // Update wind streak particles
+  if ((state.wind.x !== 0 || state.wind.y !== 0) && Math.random() < 0.35) {
+    state.windStreaks.push({
+      x: state.wind.x > 0 ? 25 : state.wind.x < 0 ? W - 25 : 30 + Math.random() * (W - 60),
+      y: state.wind.y > 0 ? 25 : state.wind.y < 0 ? H - 25 : 30 + Math.random() * (H - 60),
+      len: 18 + Math.random() * 24,
+      alpha: 0.32,
+    });
+  }
+  for (let i = state.windStreaks.length - 1; i >= 0; i--) {
+    const ws = state.windStreaks[i];
+    ws.x += state.wind.x * 260 * dt;
+    ws.y += state.wind.y * 260 * dt;
+    ws.alpha -= 0.004;
+    if (ws.alpha <= 0 || ws.x < 10 || ws.x > W - 10 || ws.y < 10 || ws.y > H - 10) {
+      state.windStreaks.splice(i, 1);
+    }
+  }
 
   // Fade ink trail
   for (let i = state.inkTrail.length - 1; i >= 0; i--) {
@@ -347,12 +413,27 @@ function drawThread() {
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
-    const midX = (p.x + b.x) / 2;
-    const midY = (p.y + b.y) / 2 + 12;
+    const midX = (p.x + b.x) / 2 + state.wind.x * 36;
+    const midY = (p.y + b.y) / 2 + 12 + state.wind.y * 36;
     ctx.quadraticCurveTo(midX, midY, b.x, b.y);
     ctx.stroke();
     ctx.restore();
   }
+}
+
+function drawWindStreaks() {
+  if (state.windStreaks.length === 0) return;
+  ctx.save();
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  for (const ws of state.windStreaks) {
+    ctx.strokeStyle = `rgba(74, 63, 53, ${ws.alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(ws.x, ws.y);
+    ctx.lineTo(ws.x - state.wind.x * ws.len, ws.y - state.wind.y * ws.len);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawBobbin(b) {
@@ -437,6 +518,7 @@ function render() {
     ctx.fill();
   }
 
+  drawWindStreaks();
   drawThread();
   for (const b of state.bobbins) {
     drawBobbin(b);
