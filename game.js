@@ -444,11 +444,13 @@ window.addEventListener("keydown", (e) => {
   }
   if (code === "KeyR" && !e.repeat) {
     resetGame();
+    hideMenu();
   }
   if ((code === "KeyN" || code === "Enter") && !e.repeat && state.levelComplete) {
     const next = state.level < LEVELS.length ? state.level + 1 : 1;
     if (next <= state.unlockedLevel) {
       loadLevel(next);
+      hideMenu();
     }
   }
   keys.add(code);
