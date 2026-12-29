@@ -9,6 +9,7 @@ const inkPill = document.getElementById("ink-pill");
 const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
 const progressPill = document.getElementById("progress-pill");
+const scorePill = document.getElementById("score-pill");
 const levelBar = document.getElementById("level-bar");
 
 const uiOverlay = document.getElementById("ui-overlay");
@@ -243,6 +244,7 @@ const state = {
   completedLevels: saved.completedLevels,
   levelComplete: false,
   gameOver: false,
+  score: 0,
   player: {
     x: 150,
     y: H / 2,
@@ -316,6 +318,7 @@ function loadLevel(levelNum) {
   state.level = levelNum;
   state.levelComplete = false;
   state.gameOver = false;
+  state.score = 0;
   state.player.x = cfg.playerStart.x;
   state.player.y = cfg.playerStart.y;
   state.player.vx = 0;
@@ -369,6 +372,9 @@ function updateHUD() {
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
   if (progressPill) {
     progressPill.textContent = `Progress: ${state.completedLevels.length} / ${LEVELS.length}`;
+  }
+  if (scorePill) {
+    scorePill.textContent = `Score: ${state.score}`;
   }
 }
 
@@ -662,6 +668,7 @@ function update(dt) {
     const sdist = Math.hypot(b.x - s.x, b.y - s.y);
     if (!s.activated && sdist < s.radius - 4) {
       s.activated = true;
+      state.score += 250;
       updateHUD();
     }
 
@@ -669,6 +676,7 @@ function update(dt) {
     for (const node of state.seamPattern) {
       if (!node.done && Math.hypot(b.x - node.x, b.y - node.y) < b.radius + 12) {
         node.done = true;
+        state.score += 100;
         audio.playTone(587.33, 0.18, "sine", 0.06);
         updateHUD();
       }
