@@ -31,8 +31,10 @@ function createBobbin(x, y, wound = 0.75) {
 }
 
 const state = {
+  level: 1,
+  levelComplete: false,
   player: {
-    x: 180,
+    x: 150,
     y: H / 2,
     vx: 0,
     vy: 0,
@@ -42,28 +44,25 @@ const state = {
     damping: 10,
     facing: 0,
   },
-  bobbins: [createBobbin(420, H / 2 - 70, 0.8), createBobbin(480, H / 2 + 85, 0.5)],
+  bobbins: [createBobbin(330, H / 2, 0.85)],
   activeBobbinIndex: 0,
   spoolEnergy: 100,
   maxSpoolEnergy: 100,
   seal: {
-    x: 720,
+    x: 740,
     y: H / 2,
     radius: 30,
     activated: false,
     pulse: 0,
   },
   seamPattern: [
-    { x: 260, y: 150, done: false },
-    { x: 400, y: 120, done: false },
-    { x: 540, y: 190, done: false },
-    { x: 640, y: 340, done: false },
-    { x: 720, y: H / 2, done: false },
+    { x: 330, y: H / 2, done: false },
+    { x: 460, y: 185, done: false },
+    { x: 600, y: 185, done: false },
+    { x: 740, y: H / 2, done: false },
   ],
   inkSpills: [
-    { x: 310, y: 270, radius: 42 },
-    { x: 560, y: 320, radius: 48 },
-    { x: 490, y: 120, radius: 36 },
+    { x: 520, y: 340, radius: 38 },
   ],
   wind: {
     x: 0,
@@ -82,12 +81,13 @@ const state = {
 };
 
 function resetGame() {
-  state.player.x = 180;
+  state.levelComplete = false;
+  state.player.x = 150;
   state.player.y = H / 2;
   state.player.vx = 0;
   state.player.vy = 0;
 
-  state.bobbins = [createBobbin(420, H / 2 - 70, 0.8), createBobbin(480, H / 2 + 85, 0.5)];
+  state.bobbins = [createBobbin(330, H / 2, 0.85)];
   state.activeBobbinIndex = 0;
   state.spoolEnergy = state.maxSpoolEnergy;
 
@@ -409,6 +409,11 @@ function update(dt) {
       }
     }
   }
+
+  // Check Level 1 completion
+  if (!state.levelComplete && state.seal.activated && state.seamPattern.every((n) => n.done)) {
+    state.levelComplete = true;
+  }
   s.pulse += 0.05;
 
   // Update wind streak particles
@@ -690,6 +695,25 @@ function render() {
     drawBobbin(b);
   }
   drawPlayer();
+
+  if (state.levelComplete) {
+    ctx.save();
+    ctx.fillStyle = "rgba(30, 25, 21, 0.72)";
+    ctx.fillRect(W / 2 - 190, H / 2 - 58, 380, 116);
+    ctx.strokeStyle = "#c59b43";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(W / 2 - 190, H / 2 - 58, 380, 116);
+
+    ctx.fillStyle = "#f4ead2";
+    ctx.font = "700 26px 'Cinzel', Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Level 1 Complete!", W / 2, H / 2 - 10);
+
+    ctx.fillStyle = "#e8d8b5";
+    ctx.font = "500 17px 'Cormorant Garamond', Georgia, serif";
+    ctx.fillText("Press R to replay the scroll", W / 2, H / 2 + 24);
+    ctx.restore();
+  }
 }
 
 let lastTime = performance.now();
