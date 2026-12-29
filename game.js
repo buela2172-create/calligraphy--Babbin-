@@ -10,6 +10,22 @@ const H = canvas.height;
 
 const keys = new Set();
 
+function createBobbin(x, y, wound = 0.75) {
+  return {
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    radius: 18,
+    friction: 0.93,
+    tethered: false,
+    inkActive: true,
+    wound, // 0..1 silk thread wound around this bobbin unit
+    spin: 0,
+    prevAngleToPlayer: null,
+  };
+}
+
 const state = {
   player: {
     x: 180,
@@ -22,18 +38,8 @@ const state = {
     damping: 10,
     facing: 0,
   },
-  bobbin: {
-    x: 450,
-    y: H / 2,
-    vx: 0,
-    vy: 0,
-    radius: 18,
-    friction: 0.93,
-    tethered: false,
-    inkActive: true,
-    maxThread: 220,
-    spin: 0,
-  },
+  bobbins: [createBobbin(420, H / 2 - 70, 0.8), createBobbin(480, H / 2 + 85, 0.5)],
+  activeBobbinIndex: 0,
   seal: {
     x: 720,
     y: H / 2,
@@ -51,13 +57,8 @@ function resetGame() {
   state.player.vx = 0;
   state.player.vy = 0;
 
-  state.bobbin.x = 450;
-  state.bobbin.y = H / 2;
-  state.bobbin.vx = 0;
-  state.bobbin.vy = 0;
-  state.bobbin.tethered = false;
-  state.bobbin.inkActive = true;
-  state.bobbin.spin = 0;
+  state.bobbins = [createBobbin(420, H / 2 - 70, 0.8), createBobbin(480, H / 2 + 85, 0.5)];
+  state.activeBobbinIndex = 0;
 
   state.seal.activated = false;
   state.inkTrail = [];
@@ -65,9 +66,15 @@ function resetGame() {
   updateHUD();
 }
 
+function getActiveBobbin() {
+  return state.bobbins[state.activeBobbinIndex];
+}
+
 function updateHUD() {
-  statusPill.textContent = state.bobbin.tethered ? "Thread: Tethered" : "Thread: Ready";
-  inkPill.textContent = state.bobbin.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
+  const b = getActiveBobbin();
+  const pct = Math.round(b.wound * 100);
+  statusPill.textContent = b.tethered ? `Thread: Tethered (${pct}%)` : `Thread: Ready (${pct}%)`;
+  inkPill.textContent = b.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
 }
 
@@ -77,11 +84,35 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   if (code === "Space" && !e.repeat) {
-    state.bobbin.tethered = !state.bobbin.tethered;
+    // Find nearest bobbin unit to tether/untether
+    let nearestIdx = 0;
+    let nearestDist = Infinity;
+    state.bobbins.forEach((b, idx) => {
+      const d = Math.hypot(state.player.x - b.x, state.player.y - b.y);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestIdx = idx;
+      }
+    });
+    const current = getActiveBobbin();
+    if (current.tethered) {
+      current.tethered = false;
+      current.prevAngleToPlayer = null;
+    } else {
+      state.activeBobbinIndex = nearestIdx;
+      state.bobbins[nearestIdx].tethered = true;
+      state.bobbins[nearestIdx].prevAngleToPlayer = Math.atan2(
+        state.player.y - state.bobbins[nearestIdx].y,
+        state.player.x - state.bobbins[nearestIdx].x
+      );
+    }
     updateHUD();
   }
   if (code === "KeyE" && !e.repeat) {
-    state.bobbin.inkActive = !state.bobbin.inkActive;
+    const nextInk = !getActiveBobbin().inkActive;
+    state.bobbins.forEach((b) => {
+      b.inkActive = nextInk;
+    });
     updateHUD();
   }
   if (code === "KeyR" && !e.repeat) {
@@ -97,7 +128,7 @@ canvas.addEventListener("mousedown", (e) => {
   const mx = (e.clientX - rect.left) * scaleX;
   const my = (e.clientY - rect.top) * scaleY;
 
-  const b = state.bobbin;
+  const b = getActiveBobbin();
   const dx = mx - b.x;
   const dy = my - b.y;
   const dist = Math.hypot(dx, dy);
@@ -121,7 +152,6 @@ function lerpAngle(current, target, factor) {
 
 function update(dt) {
   const p = state.player;
-  const b = state.bobbin;
   const s = state.seal;
 
   let ax = 0;
@@ -170,66 +200,78 @@ function update(dt) {
   p.x = Math.max(margin, Math.min(W - margin, p.x));
   p.y = Math.max(margin, Math.min(H - margin, p.y));
 
-  // Tethered silk thread physics between player and bobbin
-  if (b.tethered) {
-    const dx = p.x - b.x;
-    const dy = p.y - b.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 60) {
-      const pull = (dist - 60) * 0.008;
-      b.vx += (dx / dist) * pull;
-      b.vy += (dy / dist) * pull;
+  // Update each bobbin unit and its thread winding
+  for (const b of state.bobbins) {
+    if (b.tethered) {
+      const dx = p.x - b.x;
+      const dy = p.y - b.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 60) {
+        const pull = (dist - 60) * 0.008;
+        b.vx += (dx / dist) * pull;
+        b.vy += (dy / dist) * pull;
+      }
+
+      // Wind thread around bobbin as player orbits it
+      const angle = Math.atan2(dy, dx);
+      if (b.prevAngleToPlayer !== null) {
+        let dAngle = angle - b.prevAngleToPlayer;
+        while (dAngle > Math.PI) dAngle -= Math.PI * 2;
+        while (dAngle < -Math.PI) dAngle += Math.PI * 2;
+        b.wound = Math.max(0.05, Math.min(1, b.wound + Math.abs(dAngle) * 0.08));
+      }
+      b.prevAngleToPlayer = angle;
     }
-  }
 
-  // Gentle player-bobbin collision
-  const cdx = b.x - p.x;
-  const cdy = b.y - p.y;
-  const cdist = Math.hypot(cdx, cdy);
-  const minDist = p.radius + b.radius;
-  if (cdist > 0 && cdist < minDist) {
-    const overlap = minDist - cdist;
-    const nx = cdx / cdist;
-    const ny = cdy / cdist;
-    b.x += nx * overlap * 0.6;
-    b.y += ny * overlap * 0.6;
-    b.vx += nx * 0.9;
-    b.vy += ny * 0.9;
-  }
-
-  const prevBx = b.x;
-  const prevBy = b.y;
-
-  b.vx *= b.friction;
-  b.vy *= b.friction;
-  b.x += b.vx;
-  b.y += b.vy;
-  const bSpeed = Math.hypot(b.vx, b.vy);
-  b.spin += bSpeed * 0.05;
-
-  b.x = Math.max(margin, Math.min(W - margin, b.x));
-  b.y = Math.max(margin, Math.min(H - margin, b.y));
-
-  // Paint calligraphy ink stroke when bobbin is moving and ink is active
-  if (b.inkActive && bSpeed > 0.35) {
-    const width = Math.max(2.5, Math.min(10, 9 - bSpeed * 0.45));
-    state.inkStrokes.push({
-      x1: prevBx,
-      y1: prevBy,
-      x2: b.x,
-      y2: b.y,
-      w: width,
-    });
-    if (state.inkStrokes.length > 1400) {
-      state.inkStrokes.shift();
+    // Gentle player-bobbin collision
+    const cdx = b.x - p.x;
+    const cdy = b.y - p.y;
+    const cdist = Math.hypot(cdx, cdy);
+    const minDist = p.radius + b.radius;
+    if (cdist > 0 && cdist < minDist) {
+      const overlap = minDist - cdist;
+      const nx = cdx / cdist;
+      const ny = cdy / cdist;
+      b.x += nx * overlap * 0.6;
+      b.y += ny * overlap * 0.6;
+      b.vx += nx * 0.9;
+      b.vy += ny * 0.9;
     }
-  }
 
-  // Check if bobbin rests on the ink seal
-  const sdist = Math.hypot(b.x - s.x, b.y - s.y);
-  if (!s.activated && sdist < s.radius - 4) {
-    s.activated = true;
-    updateHUD();
+    const prevBx = b.x;
+    const prevBy = b.y;
+
+    b.vx *= b.friction;
+    b.vy *= b.friction;
+    b.x += b.vx;
+    b.y += b.vy;
+    const bSpeed = Math.hypot(b.vx, b.vy);
+    b.spin += bSpeed * 0.05;
+
+    b.x = Math.max(margin, Math.min(W - margin, b.x));
+    b.y = Math.max(margin, Math.min(H - margin, b.y));
+
+    // Paint calligraphy ink stroke when bobbin is moving and ink is active
+    if (b.inkActive && bSpeed > 0.35) {
+      const width = Math.max(2.5, Math.min(10, 9 - bSpeed * 0.45));
+      state.inkStrokes.push({
+        x1: prevBx,
+        y1: prevBy,
+        x2: b.x,
+        y2: b.y,
+        w: width,
+      });
+      if (state.inkStrokes.length > 1400) {
+        state.inkStrokes.shift();
+      }
+    }
+
+    // Check if any bobbin unit rests on the ink seal
+    const sdist = Math.hypot(b.x - s.x, b.y - s.y);
+    if (!s.activated && sdist < s.radius - 4) {
+      s.activated = true;
+      updateHUD();
+    }
   }
   s.pulse += 0.05;
 
@@ -297,23 +339,23 @@ function drawSeal() {
 
 function drawThread() {
   const p = state.player;
-  const b = state.bobbin;
-  if (!b.tethered) return;
+  for (const b of state.bobbins) {
+    if (!b.tethered) continue;
 
-  ctx.save();
-  ctx.strokeStyle = "#b83728";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y);
-  const midX = (p.x + b.x) / 2;
-  const midY = (p.y + b.y) / 2 + 12;
-  ctx.quadraticCurveTo(midX, midY, b.x, b.y);
-  ctx.stroke();
-  ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = "#b83728";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    const midX = (p.x + b.x) / 2;
+    const midY = (p.y + b.y) / 2 + 12;
+    ctx.quadraticCurveTo(midX, midY, b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
-function drawBobbin() {
-  const b = state.bobbin;
+function drawBobbin(b) {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.spin);
@@ -324,11 +366,19 @@ function drawBobbin() {
   ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
   ctx.fill();
 
-  // Wound silk thread ring
+  // Wound silk thread layers proportional to b.wound
+  const threadWidth = 2 + b.wound * 7;
   ctx.strokeStyle = "#b83728";
-  ctx.lineWidth = 6;
+  ctx.lineWidth = threadWidth;
   ctx.beginPath();
   ctx.arc(0, 0, b.radius - 6, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Subtle gold highlight on wound thread
+  ctx.strokeStyle = "rgba(228, 193, 111, 0.45)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, b.radius - 6, 0, Math.PI * 2 * b.wound);
   ctx.stroke();
 
   // Center pin
@@ -388,7 +438,9 @@ function render() {
   }
 
   drawThread();
-  drawBobbin();
+  for (const b of state.bobbins) {
+    drawBobbin(b);
+  }
   drawPlayer();
 }
 
