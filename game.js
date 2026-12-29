@@ -1,0 +1,323 @@
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const statusPill = document.getElementById("status-pill");
+const sealPill = document.getElementById("seal-pill");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const keys = new Set();
+
+const state = {
+  player: {
+    x: 180,
+    y: H / 2,
+    vx: 0,
+    vy: 0,
+    radius: 16,
+    speed: 0.62,
+    friction: 0.86,
+    facing: 0,
+  },
+  bobbin: {
+    x: 450,
+    y: H / 2,
+    vx: 0,
+    vy: 0,
+    radius: 18,
+    friction: 0.93,
+    tethered: false,
+    maxThread: 220,
+    spin: 0,
+  },
+  seal: {
+    x: 720,
+    y: H / 2,
+    radius: 30,
+    activated: false,
+    pulse: 0,
+  },
+  inkTrail: [],
+};
+
+function resetGame() {
+  state.player.x = 180;
+  state.player.y = H / 2;
+  state.player.vx = 0;
+  state.player.vy = 0;
+
+  state.bobbin.x = 450;
+  state.bobbin.y = H / 2;
+  state.bobbin.vx = 0;
+  state.bobbin.vy = 0;
+  state.bobbin.tethered = false;
+  state.bobbin.spin = 0;
+
+  state.seal.activated = false;
+  state.inkTrail = [];
+  updateHUD();
+}
+
+function updateHUD() {
+  statusPill.textContent = state.bobbin.tethered ? "Thread: Tethered" : "Thread: Ready";
+  sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
+}
+
+window.addEventListener("keydown", (e) => {
+  const code = e.code;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+    e.preventDefault();
+  }
+  if (code === "Space" && !e.repeat) {
+    state.bobbin.tethered = !state.bobbin.tethered;
+    updateHUD();
+  }
+  if (code === "KeyR" && !e.repeat) {
+    resetGame();
+  }
+  keys.add(code);
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+});
+
+function update() {
+  const p = state.player;
+  const b = state.bobbin;
+  const s = state.seal;
+
+  let ax = 0;
+  let ay = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) ay -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) ay += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) ax -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) ax += 1;
+
+  if (ax !== 0 || ay !== 0) {
+    const len = Math.hypot(ax, ay);
+    ax /= len;
+    ay /= len;
+    p.vx += ax * p.speed;
+    p.vy += ay * p.speed;
+    p.facing = Math.atan2(ay, ax);
+
+    if (Math.random() < 0.45) {
+      state.inkTrail.push({
+        x: p.x - ax * 10,
+        y: p.y - ay * 10,
+        r: 2 + Math.random() * 3,
+        alpha: 0.35,
+      });
+    }
+  }
+
+  p.vx *= p.friction;
+  p.vy *= p.friction;
+  p.x += p.vx;
+  p.y += p.vy;
+
+  // Keep player inside parchment margins
+  const margin = 36;
+  p.x = Math.max(margin, Math.min(W - margin, p.x));
+  p.y = Math.max(margin, Math.min(H - margin, p.y));
+
+  // Tethered silk thread physics between player and bobbin
+  if (b.tethered) {
+    const dx = p.x - b.x;
+    const dy = p.y - b.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 60) {
+      const pull = (dist - 60) * 0.008;
+      b.vx += (dx / dist) * pull;
+      b.vy += (dy / dist) * pull;
+    }
+  }
+
+  // Gentle player-bobbin collision
+  const cdx = b.x - p.x;
+  const cdy = b.y - p.y;
+  const cdist = Math.hypot(cdx, cdy);
+  const minDist = p.radius + b.radius;
+  if (cdist > 0 && cdist < minDist) {
+    const overlap = minDist - cdist;
+    const nx = cdx / cdist;
+    const ny = cdy / cdist;
+    b.x += nx * overlap * 0.6;
+    b.y += ny * overlap * 0.6;
+    b.vx += nx * 0.9;
+    b.vy += ny * 0.9;
+  }
+
+  b.vx *= b.friction;
+  b.vy *= b.friction;
+  b.x += b.vx;
+  b.y += b.vy;
+  b.spin += Math.hypot(b.vx, b.vy) * 0.05;
+
+  b.x = Math.max(margin, Math.min(W - margin, b.x));
+  b.y = Math.max(margin, Math.min(H - margin, b.y));
+
+  // Check if bobbin rests on the ink seal
+  const sdist = Math.hypot(b.x - s.x, b.y - s.y);
+  if (!s.activated && sdist < s.radius - 4) {
+    s.activated = true;
+    updateHUD();
+  }
+  s.pulse += 0.05;
+
+  // Fade ink trail
+  for (let i = state.inkTrail.length - 1; i >= 0; i--) {
+    state.inkTrail[i].alpha -= 0.005;
+    if (state.inkTrail[i].alpha <= 0) {
+      state.inkTrail.splice(i, 1);
+    }
+  }
+}
+
+function drawParchmentGrid() {
+  ctx.save();
+  ctx.strokeStyle = "rgba(74, 63, 53, 0.08)";
+  ctx.lineWidth = 1;
+
+  for (let x = 60; x < W; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, 20);
+    ctx.lineTo(x, H - 20);
+    ctx.stroke();
+  }
+  for (let y = 60; y < H; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(20, y);
+    ctx.lineTo(W - 20, y);
+    ctx.stroke();
+  }
+
+  // Outer calligraphy border
+  ctx.strokeStyle = "rgba(184, 55, 40, 0.35)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
+  ctx.restore();
+}
+
+function drawSeal() {
+  const s = state.seal;
+  ctx.save();
+  ctx.translate(s.x, s.y);
+
+  const glow = s.activated ? 1 : 0.45 + Math.sin(s.pulse) * 0.15;
+  ctx.strokeStyle = s.activated
+    ? "rgba(184, 55, 40, 0.95)"
+    : `rgba(184, 55, 40, ${glow})`;
+  ctx.lineWidth = s.activated ? 3 : 2;
+  ctx.setLineDash(s.activated ? [] : [6, 5]);
+  ctx.beginPath();
+  ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+  ctx.fillStyle = s.activated ? "rgba(184, 55, 40, 0.16)" : "rgba(184, 55, 40, 0.06)";
+  ctx.fill();
+
+  ctx.fillStyle = s.activated ? "#b83728" : "rgba(184, 55, 40, 0.65)";
+  ctx.font = "600 18px 'Cormorant Garamond', Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("印", 0, 1);
+
+  ctx.restore();
+}
+
+function drawThread() {
+  const p = state.player;
+  const b = state.bobbin;
+  if (!b.tethered) return;
+
+  ctx.save();
+  ctx.strokeStyle = "#b83728";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  const midX = (p.x + b.x) / 2;
+  const midY = (p.y + b.y) / 2 + 12;
+  ctx.quadraticCurveTo(midX, midY, b.x, b.y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBobbin() {
+  const b = state.bobbin;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.spin);
+
+  // Wooden spool base
+  ctx.fillStyle = "#5c3921";
+  ctx.beginPath();
+  ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wound silk thread ring
+  ctx.strokeStyle = "#b83728";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, b.radius - 6, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Center pin
+  ctx.fillStyle = "#e8d8b5";
+  ctx.beginPath();
+  ctx.arc(0, 0, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const p = state.player;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.facing);
+
+  // Ink-spirit body
+  ctx.fillStyle = "#1e1915";
+  ctx.beginPath();
+  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Brush nib indicator
+  ctx.fillStyle = "#f4ead2";
+  ctx.beginPath();
+  ctx.arc(7, 0, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function render() {
+  ctx.clearRect(0, 0, W, H);
+  drawParchmentGrid();
+  drawSeal();
+
+  // Ink trail
+  for (const dot of state.inkTrail) {
+    ctx.fillStyle = `rgba(30, 25, 21, ${dot.alpha})`;
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawThread();
+  drawBobbin();
+  drawPlayer();
+}
+
+function loop() {
+  update();
+  render();
+  requestAnimationFrame(loop);
+}
+
+updateHUD();
+loop();

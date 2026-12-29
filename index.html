@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calligraphy Bobbin — Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="studio-desk">
+    <header class="studio-header">
+      <div class="seal-mark" aria-hidden="true">墨</div>
+      <div class="title-block">
+        <h1>Calligraphy Bobbin</h1>
+        <p class="subtitle">Phase 1 &middot; Scroll Parchment Studio</p>
+      </div>
+      <div class="hud-pills">
+        <span class="pill" id="status-pill">Thread: Ready</span>
+        <span class="pill" id="seal-pill">Seals: 0 / 1</span>
+      </div>
+    </header>
+
+    <main class="scroll-frame">
+      <div class="scroll-roller top-roller" aria-hidden="true"></div>
+      <div class="parchment-stage">
+        <canvas id="gameCanvas" width="900" height="540"></canvas>
+      </div>
+      <div class="scroll-roller bottom-roller" aria-hidden="true"></div>
+    </main>
+
+    <footer class="controls-bar">
+      <div class="control-item"><kbd>W A S D</kbd> or <kbd>Arrows</kbd> Move</div>
+      <div class="control-item"><kbd>Space</kbd> Tether / Pull Bobbin</div>
+      <div class="control-item"><kbd>R</kbd> Reset Scroll</div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
