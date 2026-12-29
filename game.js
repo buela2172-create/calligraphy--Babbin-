@@ -104,6 +104,35 @@ const LEVELS = [
     ],
     initialSpoolEnergy: 55,
   },
+  {
+    name: "Level 5: Grand Finale",
+    playerStart: { x: 100, y: H / 2 },
+    bobbins: [
+      { x: 200, y: 150, wound: 0.6 },
+      { x: 200, y: 390, wound: 0.45 },
+    ],
+    seal: { x: 800, y: H / 2 },
+    seamPattern: [
+      { x: 200, y: 150 },
+      { x: 340, y: 110 },
+      { x: 450, y: 270 },
+      { x: 560, y: 420 },
+      { x: 680, y: 270 },
+      { x: 740, y: 130 },
+      { x: 800, y: H / 2 },
+    ],
+    inkSpills: [
+      { x: 280, y: 270, radius: 44 },
+      { x: 400, y: 180, radius: 40 },
+      { x: 420, y: 390, radius: 44 },
+      { x: 560, y: 180, radius: 44 },
+      { x: 640, y: 360, radius: 42 },
+      { x: 730, y: 240, radius: 36 },
+    ],
+    initialWind: { x: 0, y: -1, label: "North" },
+    initialTempPhase: 1.5,
+    initialSpoolEnergy: 45,
+  },
 ];
 
 const state = {
