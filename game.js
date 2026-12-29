@@ -17,6 +17,7 @@ const levelsScreen = document.getElementById("levels-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const levelGrid = document.getElementById("level-grid");
 const menuBtn = document.getElementById("menu-btn");
+const soundBtn = document.getElementById("sound-btn");
 const btnPlay = document.getElementById("btn-play");
 const btnLevels = document.getElementById("btn-levels");
 const btnInstructions = document.getElementById("btn-instructions");
@@ -25,6 +26,55 @@ const btnInstBack = document.getElementById("btn-inst-back");
 
 const W = canvas.width;
 const H = canvas.height;
+
+const audio = {
+  ctx: null,
+  enabled: true,
+  musicTimer: null,
+  step: 0,
+  notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25], // C major pentatonic
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+    if (this.enabled && !this.musicTimer) {
+      this.startMusic();
+    }
+  },
+  playTone(freq, duration = 0.14, type = "sine", vol = 0.06) {
+    if (!this.enabled || !this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  startMusic() {
+    if (this.musicTimer) return;
+    this.musicTimer = setInterval(() => {
+      if (!this.enabled || !this.ctx) return;
+      const freq = this.notes[this.step % this.notes.length];
+      this.playTone(freq, 0.7, "sine", 0.025);
+      this.step = (this.step + 2) % this.notes.length;
+    }, 900);
+  },
+  toggle() {
+    this.enabled = !this.enabled;
+    if (soundBtn) soundBtn.textContent = this.enabled ? "Sound: On" : "Sound: Off";
+    if (this.enabled) {
+      this.init();
+    }
+  },
+};
 
 const keys = new Set();
 
@@ -318,6 +368,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   if (code === "Space" && !e.repeat) {
+    audio.init();
     // Find nearest bobbin unit to tether/untether
     let nearestIdx = 0;
     let nearestDist = Infinity;
@@ -332,6 +383,7 @@ window.addEventListener("keydown", (e) => {
     if (current.tethered) {
       current.tethered = false;
       current.prevAngleToPlayer = null;
+      audio.playTone(330, 0.1, "triangle", 0.05);
     } else if (state.spoolEnergy > 5) {
       state.activeBobbinIndex = nearestIdx;
       state.bobbins[nearestIdx].tethered = true;
@@ -339,6 +391,7 @@ window.addEventListener("keydown", (e) => {
         state.player.y - state.bobbins[nearestIdx].y,
         state.player.x - state.bobbins[nearestIdx].x
       );
+      audio.playTone(440, 0.12, "triangle", 0.05);
     }
     updateHUD();
   }
@@ -392,6 +445,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 canvas.addEventListener("mousedown", (e) => {
+  audio.init();
   const rect = canvas.getBoundingClientRect();
   const scaleX = W / rect.width;
   const scaleY = H / rect.height;
@@ -406,6 +460,7 @@ canvas.addEventListener("mousedown", (e) => {
     const impulse = Math.min(12, Math.max(5, dist * 0.04));
     b.vx += (dx / dist) * impulse;
     b.vy += (dy / dist) * impulse;
+    audio.playTone(220, 0.08, "sine", 0.05);
   }
 });
 
@@ -597,6 +652,7 @@ function update(dt) {
     for (const node of state.seamPattern) {
       if (!node.done && Math.hypot(b.x - node.x, b.y - node.y) < b.radius + 12) {
         node.done = true;
+        audio.playTone(587.33, 0.18, "sine", 0.06);
         updateHUD();
       }
     }
@@ -605,6 +661,9 @@ function update(dt) {
   // Check level completion & save progress
   if (!state.levelComplete && state.seal.activated && state.seamPattern.every((n) => n.done)) {
     state.levelComplete = true;
+    audio.playTone(523.25, 0.2, "triangle", 0.06);
+    setTimeout(() => audio.playTone(659.25, 0.25, "triangle", 0.06), 120);
+    setTimeout(() => audio.playTone(783.99, 0.35, "triangle", 0.06), 240);
     if (!state.completedLevels.includes(state.level)) {
       state.completedLevels.push(state.level);
     }
@@ -967,7 +1026,9 @@ function renderLevelGrid() {
 }
 
 menuBtn.addEventListener("click", () => showScreen(menuScreen));
+if (soundBtn) soundBtn.addEventListener("click", () => audio.toggle());
 btnPlay.addEventListener("click", () => {
+  audio.init();
   loadLevel(state.level);
   hideMenu();
 });
