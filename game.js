@@ -41,6 +41,8 @@ const audio = {
   enabled: true,
   musicTimer: null,
   step: 0,
+  lastMoveSfx: 0,
+  lastWindSfx: 0,
   notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25], // C major pentatonic
   init() {
     if (!this.ctx) {
@@ -81,6 +83,20 @@ const audio = {
     if (soundBtn) soundBtn.textContent = this.enabled ? "Sound: On" : "Sound: Off";
     if (this.enabled) {
       this.init();
+    }
+  },
+  playMove() {
+    const now = performance.now();
+    if (now - this.lastMoveSfx > 180) {
+      this.lastMoveSfx = now;
+      this.playTone(175, 0.05, "sine", 0.02);
+    }
+  },
+  playWind() {
+    const now = performance.now();
+    if (now - this.lastWindSfx > 140) {
+      this.lastWindSfx = now;
+      this.playTone(520, 0.04, "triangle", 0.025);
     }
   },
 };
@@ -514,6 +530,7 @@ function update(dt) {
 
     const targetAngle = Math.atan2(ay, ax);
     p.facing = lerpAngle(p.facing, targetAngle, Math.min(1, dt * 14));
+    audio.playMove();
 
     if (Math.random() < 0.45) {
       state.inkTrail.push({
@@ -612,6 +629,9 @@ function update(dt) {
         while (dAngle > Math.PI) dAngle -= Math.PI * 2;
         while (dAngle < -Math.PI) dAngle += Math.PI * 2;
         b.wound = Math.max(0.05, Math.min(1, b.wound + Math.abs(dAngle) * 0.08));
+        if (Math.abs(dAngle) > 0.02) {
+          audio.playWind();
+        }
       }
       b.prevAngleToPlayer = angle;
     }
