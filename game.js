@@ -23,6 +23,14 @@ const btnLevels = document.getElementById("btn-levels");
 const btnInstructions = document.getElementById("btn-instructions");
 const btnLevelsBack = document.getElementById("btn-levels-back");
 const btnInstBack = document.getElementById("btn-inst-back");
+const victoryScreen = document.getElementById("victory-screen");
+const gameoverScreen = document.getElementById("gameover-screen");
+const victoryTitle = document.getElementById("victory-title");
+const btnNextLevel = document.getElementById("btn-next-level");
+const btnVictoryReplay = document.getElementById("btn-victory-replay");
+const btnVictoryMenu = document.getElementById("btn-victory-menu");
+const btnGameoverRetry = document.getElementById("btn-gameover-retry");
+const btnGameoverMenu = document.getElementById("btn-gameover-menu");
 
 const W = canvas.width;
 const H = canvas.height;
@@ -234,6 +242,7 @@ const state = {
   unlockedLevel: saved.unlockedLevel,
   completedLevels: saved.completedLevels,
   levelComplete: false,
+  gameOver: false,
   player: {
     x: 150,
     y: H / 2,
@@ -306,6 +315,7 @@ function loadLevel(levelNum) {
   const cfg = LEVELS[levelNum - 1] || LEVELS[0];
   state.level = levelNum;
   state.levelComplete = false;
+  state.gameOver = false;
   state.player.x = cfg.playerStart.x;
   state.player.y = cfg.playerStart.y;
   state.player.vx = 0;
@@ -476,6 +486,7 @@ function lerpAngle(current, target, factor) {
 }
 
 function update(dt) {
+  if (state.levelComplete || state.gameOver) return;
   const p = state.player;
   const s = state.seal;
 
@@ -562,6 +573,10 @@ function update(dt) {
         b.tethered = false;
         b.prevAngleToPlayer = null;
       });
+      state.gameOver = true;
+      audio.playTone(196, 0.28, "sawtooth", 0.05);
+      showScreen(gameoverScreen);
+      return;
     }
   } else {
     state.spoolEnergy = Math.min(state.maxSpoolEnergy, state.spoolEnergy + 12 * dt);
@@ -673,6 +688,11 @@ function update(dt) {
     saveProgress();
     updateHUD();
     renderLevelBar();
+    if (victoryTitle) victoryTitle.textContent = `Level ${state.level} Complete!`;
+    if (btnNextLevel) {
+      btnNextLevel.style.display = state.level < LEVELS.length ? "block" : "none";
+    }
+    showScreen(victoryScreen);
   }
   s.pulse += 0.05;
 
@@ -995,6 +1015,8 @@ function showScreen(screen) {
   menuScreen.classList.add("hidden");
   levelsScreen.classList.add("hidden");
   instructionsScreen.classList.add("hidden");
+  victoryScreen.classList.add("hidden");
+  gameoverScreen.classList.add("hidden");
   screen.classList.remove("hidden");
 }
 
@@ -1039,6 +1061,21 @@ btnLevels.addEventListener("click", () => {
 btnInstructions.addEventListener("click", () => showScreen(instructionsScreen));
 btnLevelsBack.addEventListener("click", () => showScreen(menuScreen));
 btnInstBack.addEventListener("click", () => showScreen(menuScreen));
+btnNextLevel.addEventListener("click", () => {
+  const next = state.level < LEVELS.length ? state.level + 1 : 1;
+  loadLevel(next);
+  hideMenu();
+});
+btnVictoryReplay.addEventListener("click", () => {
+  resetGame();
+  hideMenu();
+});
+btnVictoryMenu.addEventListener("click", () => showScreen(menuScreen));
+btnGameoverRetry.addEventListener("click", () => {
+  resetGame();
+  hideMenu();
+});
+btnGameoverMenu.addEventListener("click", () => showScreen(menuScreen));
 
 loadLevel(state.level);
 showScreen(menuScreen);

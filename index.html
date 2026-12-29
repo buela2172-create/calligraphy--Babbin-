@@ -18,7 +18,7 @@
       <div class="seal-mark" aria-hidden="true">墨</div>
       <div class="title-block">
         <h1>Calligraphy Bobbin</h1>
-        <p class="subtitle">Phase 18 &middot; Studio Audio &amp; Effects</p>
+        <p class="subtitle">Phase 19 &middot; Victory &amp; Game Over</p>
       </div>
       <div class="hud-pills">
         <button class="pill pill-btn" id="menu-btn" type="button">Menu</button>
@@ -68,6 +68,27 @@
               <li><strong>Goal:</strong> Stitch all seam nodes and rest the bobbin on the vermilion seal (<kbd>印</kbd>).</li>
             </ul>
             <button class="ui-btn" id="btn-inst-back" type="button">Back</button>
+          </div>
+
+          <div class="ui-card hidden" id="victory-screen">
+            <div class="ui-seal">印</div>
+            <h2 id="victory-title">Scroll Complete!</h2>
+            <p class="ui-desc" id="victory-desc">The ink seal awakens with your stitched pattern.</p>
+            <div class="ui-actions">
+              <button class="ui-btn primary" id="btn-next-level" type="button">Next Level</button>
+              <button class="ui-btn" id="btn-victory-replay" type="button">Replay Level</button>
+              <button class="ui-btn" id="btn-victory-menu" type="button">Main Menu</button>
+            </div>
+          </div>
+
+          <div class="ui-card hidden" id="gameover-screen">
+            <div class="ui-seal">墨</div>
+            <h2>Thread Exhausted</h2>
+            <p class="ui-desc">Your spool energy ran out before the scroll was finished.</p>
+            <div class="ui-actions">
+              <button class="ui-btn primary" id="btn-gameover-retry" type="button">Restart Level</button>
+              <button class="ui-btn" id="btn-gameover-menu" type="button">Main Menu</button>
+            </div>
           </div>
         </div>
       </div>
