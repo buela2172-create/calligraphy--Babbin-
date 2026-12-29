@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const statusPill = document.getElementById("status-pill");
+const inkPill = document.getElementById("ink-pill");
 const sealPill = document.getElementById("seal-pill");
 
 const W = canvas.width;
@@ -29,6 +30,7 @@ const state = {
     radius: 18,
     friction: 0.93,
     tethered: false,
+    inkActive: true,
     maxThread: 220,
     spin: 0,
   },
@@ -40,6 +42,7 @@ const state = {
     pulse: 0,
   },
   inkTrail: [],
+  inkStrokes: [],
 };
 
 function resetGame() {
@@ -53,15 +56,18 @@ function resetGame() {
   state.bobbin.vx = 0;
   state.bobbin.vy = 0;
   state.bobbin.tethered = false;
+  state.bobbin.inkActive = true;
   state.bobbin.spin = 0;
 
   state.seal.activated = false;
   state.inkTrail = [];
+  state.inkStrokes = [];
   updateHUD();
 }
 
 function updateHUD() {
   statusPill.textContent = state.bobbin.tethered ? "Thread: Tethered" : "Thread: Ready";
+  inkPill.textContent = state.bobbin.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
 }
 
@@ -74,10 +80,32 @@ window.addEventListener("keydown", (e) => {
     state.bobbin.tethered = !state.bobbin.tethered;
     updateHUD();
   }
+  if (code === "KeyE" && !e.repeat) {
+    state.bobbin.inkActive = !state.bobbin.inkActive;
+    updateHUD();
+  }
   if (code === "KeyR" && !e.repeat) {
     resetGame();
   }
   keys.add(code);
+});
+
+canvas.addEventListener("mousedown", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W / rect.width;
+  const scaleY = H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const b = state.bobbin;
+  const dx = mx - b.x;
+  const dy = my - b.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 1) {
+    const impulse = Math.min(12, Math.max(5, dist * 0.04));
+    b.vx += (dx / dist) * impulse;
+    b.vy += (dy / dist) * impulse;
+  }
 });
 
 window.addEventListener("keyup", (e) => {
@@ -169,14 +197,33 @@ function update(dt) {
     b.vy += ny * 0.9;
   }
 
+  const prevBx = b.x;
+  const prevBy = b.y;
+
   b.vx *= b.friction;
   b.vy *= b.friction;
   b.x += b.vx;
   b.y += b.vy;
-  b.spin += Math.hypot(b.vx, b.vy) * 0.05;
+  const bSpeed = Math.hypot(b.vx, b.vy);
+  b.spin += bSpeed * 0.05;
 
   b.x = Math.max(margin, Math.min(W - margin, b.x));
   b.y = Math.max(margin, Math.min(H - margin, b.y));
+
+  // Paint calligraphy ink stroke when bobbin is moving and ink is active
+  if (b.inkActive && bSpeed > 0.35) {
+    const width = Math.max(2.5, Math.min(10, 9 - bSpeed * 0.45));
+    state.inkStrokes.push({
+      x1: prevBx,
+      y1: prevBy,
+      x2: b.x,
+      y2: b.y,
+      w: width,
+    });
+    if (state.inkStrokes.length > 1400) {
+      state.inkStrokes.shift();
+    }
+  }
 
   // Check if bobbin rests on the ink seal
   const sdist = Math.hypot(b.x - s.x, b.y - s.y);
@@ -318,6 +365,19 @@ function render() {
   ctx.clearRect(0, 0, W, H);
   drawParchmentGrid();
   drawSeal();
+
+  // Persistent calligraphy ink strokes from bobbin
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(30, 25, 21, 0.78)";
+  for (const st of state.inkStrokes) {
+    ctx.lineWidth = st.w;
+    ctx.beginPath();
+    ctx.moveTo(st.x1, st.y1);
+    ctx.lineTo(st.x2, st.y2);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   // Ink trail
   for (const dot of state.inkTrail) {
