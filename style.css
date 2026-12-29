@@ -177,3 +177,32 @@ kbd {
   font-size: 0.78rem;
   color: var(--parchment-light);
 }
+
+.level-bar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.level-btn {
+  background: rgba(244, 234, 210, 0.1);
+  border: 1px solid rgba(207, 184, 140, 0.35);
+  color: var(--parchment-light);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.level-btn.active {
+  background: var(--vermilion);
+  border-color: #e4c16f;
+}
+
+.level-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}

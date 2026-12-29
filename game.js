@@ -8,6 +8,7 @@ const tempPill = document.getElementById("temp-pill");
 const inkPill = document.getElementById("ink-pill");
 const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
+const levelBar = document.getElementById("level-bar");
 
 const W = canvas.width;
 const H = canvas.height;
@@ -135,8 +136,11 @@ const LEVELS = [
   },
 ];
 
+const STORAGE_KEY = "calligraphy_bobbin_unlocked";
+
 const state = {
   level: 1,
+  unlockedLevel: Math.max(1, Number(localStorage.getItem(STORAGE_KEY)) || 1),
   levelComplete: false,
   player: {
     x: 150,
@@ -185,7 +189,24 @@ const state = {
   inkStrokes: [],
 };
 
+function renderLevelBar() {
+  if (!levelBar) return;
+  levelBar.innerHTML = "";
+  LEVELS.forEach((_, idx) => {
+    const num = idx + 1;
+    const btn = document.createElement("button");
+    btn.className = "level-btn" + (state.level === num ? " active" : "");
+    btn.disabled = num > state.unlockedLevel;
+    btn.textContent = num <= state.unlockedLevel ? `Level ${num}` : `Level ${num} 🔒`;
+    btn.addEventListener("click", () => {
+      if (num <= state.unlockedLevel) loadLevel(num);
+    });
+    levelBar.appendChild(btn);
+  });
+}
+
 function loadLevel(levelNum) {
+  if (levelNum > state.unlockedLevel) return;
   const cfg = LEVELS[levelNum - 1] || LEVELS[0];
   state.level = levelNum;
   state.levelComplete = false;
@@ -215,6 +236,7 @@ function loadLevel(levelNum) {
   state.inkTrail = [];
   state.inkStrokes = [];
   updateHUD();
+  renderLevelBar();
 }
 
 function resetGame() {
@@ -312,7 +334,9 @@ window.addEventListener("keydown", (e) => {
   }
   if ((code === "KeyN" || code === "Enter") && !e.repeat && state.levelComplete) {
     const next = state.level < LEVELS.length ? state.level + 1 : 1;
-    loadLevel(next);
+    if (next <= state.unlockedLevel) {
+      loadLevel(next);
+    }
   }
   keys.add(code);
 });
@@ -528,9 +552,14 @@ function update(dt) {
     }
   }
 
-  // Check Level 1 completion
+  // Check level completion & unlock next level
   if (!state.levelComplete && state.seal.activated && state.seamPattern.every((n) => n.done)) {
     state.levelComplete = true;
+    if (state.level >= state.unlockedLevel && state.level < LEVELS.length) {
+      state.unlockedLevel = state.level + 1;
+      localStorage.setItem(STORAGE_KEY, String(state.unlockedLevel));
+      renderLevelBar();
+    }
   }
   s.pulse += 0.05;
 
@@ -849,4 +878,5 @@ function loop(now = performance.now()) {
 }
 
 updateHUD();
+renderLevelBar();
 loop();
