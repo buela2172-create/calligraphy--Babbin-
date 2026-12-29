@@ -10,6 +10,17 @@ const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
 const progressPill = document.getElementById("progress-pill");
 const levelBar = document.getElementById("level-bar");
+const menuOverlay = document.getElementById("menu-overlay");
+const mainMenuScreen = document.getElementById("main-menu-screen");
+const levelSelectScreen = document.getElementById("level-select-screen");
+const instructionsScreen = document.getElementById("instructions-screen");
+const levelGrid = document.getElementById("level-grid");
+const openMenuBtn = document.getElementById("open-menu-btn");
+const playBtn = document.getElementById("play-btn");
+const levelsBtn = document.getElementById("levels-btn");
+const instructionsBtn = document.getElementById("instructions-btn");
+const levelsBackBtn = document.getElementById("levels-back-btn");
+const instructionsBackBtn = document.getElementById("instructions-back-btn");
 
 const W = canvas.width;
 const H = canvas.height;
@@ -919,5 +930,53 @@ function loop(now = performance.now()) {
   requestAnimationFrame(loop);
 }
 
+function showScreen(screen) {
+  menuOverlay.classList.remove("hidden");
+  mainMenuScreen.classList.add("hidden");
+  levelSelectScreen.classList.add("hidden");
+  instructionsScreen.classList.add("hidden");
+  if (screen === "main") mainMenuScreen.classList.remove("hidden");
+  if (screen === "levels") {
+    renderLevelGrid();
+    levelSelectScreen.classList.remove("hidden");
+  }
+  if (screen === "instructions") instructionsScreen.classList.remove("hidden");
+}
+
+function hideMenu() {
+  menuOverlay.classList.add("hidden");
+}
+
+function renderLevelGrid() {
+  if (!levelGrid) return;
+  levelGrid.innerHTML = "";
+  LEVELS.forEach((cfg, idx) => {
+    const num = idx + 1;
+    const isDone = state.completedLevels.includes(num);
+    const btn = document.createElement("button");
+    btn.className = "ui-btn" + (state.level === num ? " primary" : "");
+    btn.disabled = num > state.unlockedLevel;
+    btn.textContent =
+      num <= state.unlockedLevel
+        ? `${cfg.name}${isDone ? " ✓" : ""}`
+        : `Level ${num} 🔒`;
+    btn.addEventListener("click", () => {
+      if (num <= state.unlockedLevel) {
+        loadLevel(num);
+        hideMenu();
+      }
+    });
+    levelGrid.appendChild(btn);
+  });
+}
+
+openMenuBtn.addEventListener("click", () => showScreen("main"));
+playBtn.addEventListener("click", () => hideMenu());
+levelsBtn.addEventListener("click", () => showScreen("levels"));
+instructionsBtn.addEventListener("click", () => showScreen("instructions"));
+levelsBackBtn.addEventListener("click", () => showScreen("main"));
+instructionsBackBtn.addEventListener("click", () => showScreen("main"));
+
 loadLevel(state.level);
+showScreen("main");
 loop();
