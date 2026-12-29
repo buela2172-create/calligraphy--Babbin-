@@ -776,6 +776,15 @@ function drawParchmentGrid() {
   ctx.strokeStyle = "rgba(184, 55, 40, 0.35)";
   ctx.lineWidth = 2;
   ctx.strokeRect(20, 20, W - 40, H - 40);
+
+  // Subtle level title watermark on parchment
+  const cfg = LEVELS[state.level - 1];
+  if (cfg) {
+    ctx.fillStyle = "rgba(74, 63, 53, 0.42)";
+    ctx.font = "600 14px 'Cinzel', Georgia, serif";
+    ctx.textAlign = "left";
+    ctx.fillText(cfg.name, 34, 42);
+  }
   ctx.restore();
 }
 
@@ -955,6 +964,12 @@ function drawPlayer() {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.facing);
+
+  // Soft ink-spirit aura
+  ctx.fillStyle = "rgba(30, 25, 21, 0.14)";
+  ctx.beginPath();
+  ctx.arc(0, 0, p.radius + 5, 0, Math.PI * 2);
+  ctx.fill();
 
   // Ink-spirit body
   ctx.fillStyle = "#1e1915";
