@@ -63,6 +63,25 @@ const LEVELS = [
       { x: 670, y: 270, radius: 34 },
     ],
   },
+  {
+    name: "Level 3: Monsoon & Frost",
+    playerStart: { x: 140, y: 160 },
+    bobbins: [{ x: 260, y: 160, wound: 0.9 }],
+    seal: { x: 750, y: 380 },
+    seamPattern: [
+      { x: 260, y: 160 },
+      { x: 420, y: 160 },
+      { x: 560, y: 260 },
+      { x: 660, y: 380 },
+      { x: 750, y: 380 },
+    ],
+    inkSpills: [
+      { x: 380, y: 330, radius: 40 },
+      { x: 600, y: 150, radius: 38 },
+    ],
+    initialWind: { x: 1, y: 0, label: "East" },
+    initialTempPhase: -1.5,
+  },
 ];
 
 const state = {
@@ -134,11 +153,11 @@ function loadLevel(levelNum) {
   state.seamPattern = cfg.seamPattern.map((n) => ({ x: n.x, y: n.y, done: false }));
   state.inkSpills = cfg.inkSpills.map((s) => ({ ...s }));
 
-  state.wind.x = 0;
-  state.wind.y = 0;
-  state.wind.label = "Calm";
-  state.temperature.phase = 0;
-  state.temperature.value = 0;
+  state.wind.x = cfg.initialWind ? cfg.initialWind.x : 0;
+  state.wind.y = cfg.initialWind ? cfg.initialWind.y : 0;
+  state.wind.label = cfg.initialWind ? cfg.initialWind.label : "Calm";
+  state.temperature.phase = cfg.initialTempPhase !== undefined ? cfg.initialTempPhase : 0;
+  state.temperature.value = Math.sin(state.temperature.phase);
   state.temperature.label = "Neutral";
   state.windStreaks = [];
   state.inkTrail = [];
