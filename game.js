@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d");
 const statusPill = document.getElementById("status-pill");
 const spoolPill = document.getElementById("spool-pill");
 const windPill = document.getElementById("wind-pill");
+const tempPill = document.getElementById("temp-pill");
 const inkPill = document.getElementById("ink-pill");
 const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
@@ -65,6 +66,11 @@ const state = {
     strength: 0.12,
     label: "Calm",
   },
+  temperature: {
+    phase: 0,
+    value: 0, // -1 (Cold) to +1 (Hot)
+    label: "Neutral",
+  },
   windStreaks: [],
   inkTrail: [],
   inkStrokes: [],
@@ -87,6 +93,9 @@ function resetGame() {
   state.wind.x = 0;
   state.wind.y = 0;
   state.wind.label = "Calm";
+  state.temperature.phase = 0;
+  state.temperature.value = 0;
+  state.temperature.label = "Neutral";
   state.windStreaks = [];
   state.inkTrail = [];
   state.inkStrokes = [];
@@ -103,6 +112,7 @@ function updateHUD() {
   statusPill.textContent = b.tethered ? `Thread: Tethered (${pct}%)` : `Thread: Ready (${pct}%)`;
   spoolPill.textContent = `Spool: ${Math.round(state.spoolEnergy)}%`;
   windPill.textContent = `Wind: ${state.wind.label}`;
+  tempPill.textContent = `Temp: ${state.temperature.label}`;
   inkPill.textContent = b.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
   const seamDone = state.seamPattern.filter((n) => n.done).length;
   const seamTotal = state.seamPattern.length;
@@ -263,6 +273,17 @@ function update(dt) {
   p.x = Math.max(margin, Math.min(W - margin, p.x));
   p.y = Math.max(margin, Math.min(H - margin, p.y));
 
+  // Temperature cycle: oscillates between Cold (-1) and Hot (+1)
+  state.temperature.phase += dt * 0.45;
+  state.temperature.value = Math.sin(state.temperature.phase);
+  if (state.temperature.value > 0.35) {
+    state.temperature.label = "Hot (Loose)";
+  } else if (state.temperature.value < -0.35) {
+    state.temperature.label = "Cold (Tight)";
+  } else {
+    state.temperature.label = "Neutral";
+  }
+
   // Spool energy drain & regeneration
   const anyTethered = state.bobbins.some((b) => b.tethered);
   if (anyTethered) {
@@ -284,8 +305,10 @@ function update(dt) {
       const dx = p.x - b.x;
       const dy = p.y - b.y;
       const dist = Math.hypot(dx, dy);
+      // Cold tightens tension (stronger pull); Hot loosens tension (softer pull)
+      const tensionFactor = 1 - state.temperature.value * 0.45;
       if (dist > 60) {
-        const pull = (dist - 60) * 0.008;
+        const pull = (dist - 60) * 0.008 * tensionFactor;
         b.vx += (dx / dist) * pull;
         b.vy += (dy / dist) * pull;
       }
@@ -495,8 +518,14 @@ function drawThread() {
     if (!b.tethered) continue;
 
     ctx.save();
-    ctx.strokeStyle = "#b83728";
-    ctx.lineWidth = 2.5;
+    if (state.temperature.value > 0.35) {
+      ctx.strokeStyle = "#d95b26"; // Hot: warm loose thread
+    } else if (state.temperature.value < -0.35) {
+      ctx.strokeStyle = "#3a6ea5"; // Cold: tight crisp thread
+    } else {
+      ctx.strokeStyle = "#b83728"; // Neutral: vermilion
+    }
+    ctx.lineWidth = state.temperature.value < -0.35 ? 3 : 2.5;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     const midX = (p.x + b.x) / 2 + state.wind.x * 36;
