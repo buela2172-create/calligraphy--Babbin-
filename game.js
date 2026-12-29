@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const statusPill = document.getElementById("status-pill");
+const spoolPill = document.getElementById("spool-pill");
 const windPill = document.getElementById("wind-pill");
 const inkPill = document.getElementById("ink-pill");
 const sealPill = document.getElementById("seal-pill");
@@ -41,6 +42,8 @@ const state = {
   },
   bobbins: [createBobbin(420, H / 2 - 70, 0.8), createBobbin(480, H / 2 + 85, 0.5)],
   activeBobbinIndex: 0,
+  spoolEnergy: 100,
+  maxSpoolEnergy: 100,
   seal: {
     x: 720,
     y: H / 2,
@@ -67,6 +70,7 @@ function resetGame() {
 
   state.bobbins = [createBobbin(420, H / 2 - 70, 0.8), createBobbin(480, H / 2 + 85, 0.5)];
   state.activeBobbinIndex = 0;
+  state.spoolEnergy = state.maxSpoolEnergy;
 
   state.seal.activated = false;
   state.wind.x = 0;
@@ -86,6 +90,7 @@ function updateHUD() {
   const b = getActiveBobbin();
   const pct = Math.round(b.wound * 100);
   statusPill.textContent = b.tethered ? `Thread: Tethered (${pct}%)` : `Thread: Ready (${pct}%)`;
+  spoolPill.textContent = `Spool: ${Math.round(state.spoolEnergy)}%`;
   windPill.textContent = `Wind: ${state.wind.label}`;
   inkPill.textContent = b.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
@@ -111,7 +116,7 @@ window.addEventListener("keydown", (e) => {
     if (current.tethered) {
       current.tethered = false;
       current.prevAngleToPlayer = null;
-    } else {
+    } else if (state.spoolEnergy > 5) {
       state.activeBobbinIndex = nearestIdx;
       state.bobbins[nearestIdx].tethered = true;
       state.bobbins[nearestIdx].prevAngleToPlayer = Math.atan2(
@@ -243,6 +248,21 @@ function update(dt) {
   p.x = Math.max(margin, Math.min(W - margin, p.x));
   p.y = Math.max(margin, Math.min(H - margin, p.y));
 
+  // Spool energy drain & regeneration
+  const anyTethered = state.bobbins.some((b) => b.tethered);
+  if (anyTethered) {
+    state.spoolEnergy = Math.max(0, state.spoolEnergy - 8 * dt);
+    if (state.spoolEnergy <= 0) {
+      state.bobbins.forEach((b) => {
+        b.tethered = false;
+        b.prevAngleToPlayer = null;
+      });
+    }
+  } else {
+    state.spoolEnergy = Math.min(state.maxSpoolEnergy, state.spoolEnergy + 12 * dt);
+  }
+  updateHUD();
+
   // Update each bobbin unit and its thread winding
   for (const b of state.bobbins) {
     if (b.tethered) {
@@ -298,8 +318,9 @@ function update(dt) {
     b.x = Math.max(margin, Math.min(W - margin, b.x));
     b.y = Math.max(margin, Math.min(H - margin, b.y));
 
-    // Paint calligraphy ink stroke when bobbin is moving and ink is active
-    if (b.inkActive && bSpeed > 0.35) {
+    // Paint calligraphy ink stroke when bobbin is moving, ink is active, and spool has energy
+    if (b.inkActive && bSpeed > 0.35 && state.spoolEnergy > 0) {
+      state.spoolEnergy = Math.max(0, state.spoolEnergy - bSpeed * 0.04);
       const width = Math.max(2.5, Math.min(10, 9 - bSpeed * 0.45));
       state.inkStrokes.push({
         x1: prevBx,
