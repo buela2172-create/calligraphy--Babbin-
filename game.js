@@ -10,17 +10,18 @@ const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
 const progressPill = document.getElementById("progress-pill");
 const levelBar = document.getElementById("level-bar");
-const menuOverlay = document.getElementById("menu-overlay");
-const mainMenuScreen = document.getElementById("main-menu-screen");
-const levelSelectScreen = document.getElementById("level-select-screen");
+
+const uiOverlay = document.getElementById("ui-overlay");
+const menuScreen = document.getElementById("menu-screen");
+const levelsScreen = document.getElementById("levels-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const levelGrid = document.getElementById("level-grid");
-const openMenuBtn = document.getElementById("open-menu-btn");
-const playBtn = document.getElementById("play-btn");
-const levelsBtn = document.getElementById("levels-btn");
-const instructionsBtn = document.getElementById("instructions-btn");
-const levelsBackBtn = document.getElementById("levels-back-btn");
-const instructionsBackBtn = document.getElementById("instructions-back-btn");
+const menuBtn = document.getElementById("menu-btn");
+const btnPlay = document.getElementById("btn-play");
+const btnLevels = document.getElementById("btn-levels");
+const btnInstructions = document.getElementById("btn-instructions");
+const btnLevelsBack = document.getElementById("btn-levels-back");
+const btnInstBack = document.getElementById("btn-inst-back");
 
 const W = canvas.width;
 const H = canvas.height;
@@ -931,20 +932,15 @@ function loop(now = performance.now()) {
 }
 
 function showScreen(screen) {
-  menuOverlay.classList.remove("hidden");
-  mainMenuScreen.classList.add("hidden");
-  levelSelectScreen.classList.add("hidden");
+  uiOverlay.classList.remove("hidden");
+  menuScreen.classList.add("hidden");
+  levelsScreen.classList.add("hidden");
   instructionsScreen.classList.add("hidden");
-  if (screen === "main") mainMenuScreen.classList.remove("hidden");
-  if (screen === "levels") {
-    renderLevelGrid();
-    levelSelectScreen.classList.remove("hidden");
-  }
-  if (screen === "instructions") instructionsScreen.classList.remove("hidden");
+  screen.classList.remove("hidden");
 }
 
 function hideMenu() {
-  menuOverlay.classList.add("hidden");
+  uiOverlay.classList.add("hidden");
 }
 
 function renderLevelGrid() {
@@ -959,7 +955,7 @@ function renderLevelGrid() {
     btn.textContent =
       num <= state.unlockedLevel
         ? `${cfg.name}${isDone ? " ✓" : ""}`
-        : `Level ${num} 🔒`;
+        : `${cfg.name} 🔒`;
     btn.addEventListener("click", () => {
       if (num <= state.unlockedLevel) {
         loadLevel(num);
@@ -970,13 +966,19 @@ function renderLevelGrid() {
   });
 }
 
-openMenuBtn.addEventListener("click", () => showScreen("main"));
-playBtn.addEventListener("click", () => hideMenu());
-levelsBtn.addEventListener("click", () => showScreen("levels"));
-instructionsBtn.addEventListener("click", () => showScreen("instructions"));
-levelsBackBtn.addEventListener("click", () => showScreen("main"));
-instructionsBackBtn.addEventListener("click", () => showScreen("main"));
+menuBtn.addEventListener("click", () => showScreen(menuScreen));
+btnPlay.addEventListener("click", () => {
+  loadLevel(state.level);
+  hideMenu();
+});
+btnLevels.addEventListener("click", () => {
+  renderLevelGrid();
+  showScreen(levelsScreen);
+});
+btnInstructions.addEventListener("click", () => showScreen(instructionsScreen));
+btnLevelsBack.addEventListener("click", () => showScreen(menuScreen));
+btnInstBack.addEventListener("click", () => showScreen(menuScreen));
 
 loadLevel(state.level);
-showScreen("main");
+showScreen(menuScreen);
 loop();

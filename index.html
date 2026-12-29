@@ -18,9 +18,10 @@
       <div class="seal-mark" aria-hidden="true">墨</div>
       <div class="title-block">
         <h1>Calligraphy Bobbin</h1>
-        <p class="subtitle">Phase 17 &middot; Calligraphy Studio</p>
+        <p class="subtitle">Phase 17 &middot; Calligraphy Studio UI</p>
       </div>
       <div class="hud-pills">
+        <button class="pill pill-btn" id="menu-btn" type="button">Menu</button>
         <span class="pill" id="status-pill">Thread: Ready (100%)</span>
         <span class="pill" id="spool-pill">Spool: 100%</span>
         <span class="pill" id="wind-pill">Wind: Calm</span>
@@ -29,7 +30,6 @@
         <span class="pill" id="seam-pill">Seam: 0 / 4</span>
         <span class="pill" id="seal-pill">Seals: 0 / 1</span>
         <span class="pill" id="progress-pill">Progress: 0 / 5</span>
-        <button class="pill menu-btn" id="open-menu-btn" type="button">Menu</button>
       </div>
     </header>
 
@@ -38,37 +38,35 @@
       <div class="parchment-stage">
         <canvas id="gameCanvas" width="900" height="540"></canvas>
 
-        <div class="ui-overlay" id="menu-overlay">
-          <div class="ui-card" id="main-menu-screen">
+        <div class="ui-overlay" id="ui-overlay">
+          <div class="ui-card" id="menu-screen">
+            <div class="ui-seal">墨</div>
             <h2>Calligraphy Bobbin</h2>
-            <p class="ui-desc">Guide the silk thread across the parchment, stitch the seam, and awaken the seal.</p>
+            <p class="ui-desc">Weave silk thread across the parchment, stitch seam patterns, and awaken the ink seal.</p>
             <div class="ui-actions">
-              <button class="ui-btn primary" id="play-btn" type="button">Play</button>
-              <button class="ui-btn" id="levels-btn" type="button">Level Select</button>
-              <button class="ui-btn" id="instructions-btn" type="button">Instructions</button>
+              <button class="ui-btn primary" id="btn-play" type="button">Play</button>
+              <button class="ui-btn" id="btn-levels" type="button">Level Select</button>
+              <button class="ui-btn" id="btn-instructions" type="button">Instructions</button>
             </div>
           </div>
 
-          <div class="ui-card hidden" id="level-select-screen">
-            <h2>Select Scroll</h2>
+          <div class="ui-card hidden" id="levels-screen">
+            <h2>Select a Scroll</h2>
             <div class="level-grid" id="level-grid"></div>
-            <div class="ui-actions">
-              <button class="ui-btn" id="levels-back-btn" type="button">Back</button>
-            </div>
+            <button class="ui-btn" id="btn-levels-back" type="button">Back</button>
           </div>
 
           <div class="ui-card hidden" id="instructions-screen">
-            <h2>Studio Guide</h2>
-            <ul class="guide-list">
+            <h2>Studio Instructions</h2>
+            <ul class="inst-list">
               <li><strong>Move:</strong> <kbd>W A S D</kbd> or <kbd>Arrow Keys</kbd></li>
-              <li><strong>Bobbin:</strong> <kbd>Space</kbd> to tether, <kbd>Click</kbd> to launch, <kbd>E</kbd> for ink stroke</li>
-              <li><strong>Wind:</strong> <kbd>I J K L</kbd> to set direction, <kbd>U</kbd> to calm</li>
-              <li><strong>Spool &amp; Temp:</strong> Untether to regenerate spool energy; Cold tightens, Hot loosens</li>
-              <li><strong>Goal:</strong> Stitch all seam nodes and rest a bobbin on the vermilion seal (<kbd>R</kbd> resets)</li>
+              <li><strong>Tether &amp; Wind:</strong> <kbd>Space</kbd> to tether the nearest bobbin; circle it to wind thread.</li>
+              <li><strong>Launch:</strong> <kbd>Click</kbd> anywhere on the scroll to flick the bobbin.</li>
+              <li><strong>Ink Stroke:</strong> <kbd>E</kbd> toggles calligraphy ink strokes.</li>
+              <li><strong>Wind:</strong> <kbd>I J K L</kbd> sets wind direction; <kbd>U</kbd> calms it.</li>
+              <li><strong>Goal:</strong> Stitch all seam nodes and rest the bobbin on the vermilion seal (<kbd>印</kbd>).</li>
             </ul>
-            <div class="ui-actions">
-              <button class="ui-btn" id="instructions-back-btn" type="button">Back</button>
-            </div>
+            <button class="ui-btn" id="btn-inst-back" type="button">Back</button>
           </div>
         </div>
       </div>
