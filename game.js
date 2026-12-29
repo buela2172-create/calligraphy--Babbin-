@@ -5,6 +5,7 @@ const statusPill = document.getElementById("status-pill");
 const spoolPill = document.getElementById("spool-pill");
 const windPill = document.getElementById("wind-pill");
 const inkPill = document.getElementById("ink-pill");
+const seamPill = document.getElementById("seam-pill");
 const sealPill = document.getElementById("seal-pill");
 
 const W = canvas.width;
@@ -51,6 +52,13 @@ const state = {
     activated: false,
     pulse: 0,
   },
+  seamPattern: [
+    { x: 260, y: 150, done: false },
+    { x: 400, y: 120, done: false },
+    { x: 540, y: 190, done: false },
+    { x: 640, y: 340, done: false },
+    { x: 720, y: H / 2, done: false },
+  ],
   wind: {
     x: 0,
     y: 0,
@@ -73,6 +81,9 @@ function resetGame() {
   state.spoolEnergy = state.maxSpoolEnergy;
 
   state.seal.activated = false;
+  state.seamPattern.forEach((node) => {
+    node.done = false;
+  });
   state.wind.x = 0;
   state.wind.y = 0;
   state.wind.label = "Calm";
@@ -93,6 +104,10 @@ function updateHUD() {
   spoolPill.textContent = `Spool: ${Math.round(state.spoolEnergy)}%`;
   windPill.textContent = `Wind: ${state.wind.label}`;
   inkPill.textContent = b.inkActive ? "Ink Stroke: On" : "Ink Stroke: Off";
+  const seamDone = state.seamPattern.filter((n) => n.done).length;
+  const seamTotal = state.seamPattern.length;
+  seamPill.textContent =
+    seamDone === seamTotal ? "Seam: Complete!" : `Seam: ${seamDone} / ${seamTotal}`;
   sealPill.textContent = state.seal.activated ? "Seals: 1 / 1" : "Seals: 0 / 1";
 }
 
@@ -340,6 +355,14 @@ function update(dt) {
       s.activated = true;
       updateHUD();
     }
+
+    // Check seam pattern nodes
+    for (const node of state.seamPattern) {
+      if (!node.done && Math.hypot(b.x - node.x, b.y - node.y) < b.radius + 12) {
+        node.done = true;
+        updateHUD();
+      }
+    }
   }
   s.pulse += 0.05;
 
@@ -393,6 +416,48 @@ function drawParchmentGrid() {
   ctx.strokeStyle = "rgba(184, 55, 40, 0.35)";
   ctx.lineWidth = 2;
   ctx.strokeRect(20, 20, W - 40, H - 40);
+  ctx.restore();
+}
+
+function drawSeamPattern() {
+  const nodes = state.seamPattern;
+  if (nodes.length === 0) return;
+
+  ctx.save();
+  // Guide dashed line
+  ctx.strokeStyle = "rgba(74, 63, 53, 0.32)";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 6]);
+  ctx.beginPath();
+  ctx.moveTo(nodes[0].x, nodes[0].y);
+  for (let i = 1; i < nodes.length; i++) {
+    ctx.lineTo(nodes[i].x, nodes[i].y);
+  }
+  ctx.stroke();
+
+  // Completed stitched segments
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#b83728";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < nodes.length - 1; i++) {
+    if (nodes[i].done && nodes[i + 1].done) {
+      ctx.beginPath();
+      ctx.moveTo(nodes[i].x, nodes[i].y);
+      ctx.lineTo(nodes[i + 1].x, nodes[i + 1].y);
+      ctx.stroke();
+    }
+  }
+
+  // Seam nodes
+  for (const node of nodes) {
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = node.done ? "#b83728" : "rgba(244, 234, 210, 0.85)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = node.done ? "#4a2e1b" : "rgba(184, 55, 40, 0.65)";
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -516,6 +581,7 @@ function drawPlayer() {
 function render() {
   ctx.clearRect(0, 0, W, H);
   drawParchmentGrid();
+  drawSeamPattern();
   drawSeal();
 
   // Persistent calligraphy ink strokes from bobbin
