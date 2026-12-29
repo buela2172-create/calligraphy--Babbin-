@@ -82,6 +82,28 @@ const LEVELS = [
     initialWind: { x: 1, y: 0, label: "East" },
     initialTempPhase: -1.5,
   },
+  {
+    name: "Level 4: Master's Scroll",
+    playerStart: { x: 110, y: 420 },
+    bobbins: [{ x: 210, y: 420, wound: 0.7 }],
+    seal: { x: 780, y: 120 },
+    seamPattern: [
+      { x: 210, y: 420 },
+      { x: 320, y: 200 },
+      { x: 460, y: 390 },
+      { x: 600, y: 160 },
+      { x: 710, y: 310 },
+      { x: 780, y: 120 },
+    ],
+    inkSpills: [
+      { x: 270, y: 310, radius: 44 },
+      { x: 400, y: 270, radius: 46 },
+      { x: 530, y: 270, radius: 46 },
+      { x: 650, y: 250, radius: 42 },
+      { x: 710, y: 410, radius: 38 },
+    ],
+    initialSpoolEnergy: 55,
+  },
 ];
 
 const state = {
@@ -145,7 +167,8 @@ function loadLevel(levelNum) {
 
   state.bobbins = cfg.bobbins.map((b) => createBobbin(b.x, b.y, b.wound));
   state.activeBobbinIndex = 0;
-  state.spoolEnergy = state.maxSpoolEnergy;
+  state.spoolEnergy =
+    cfg.initialSpoolEnergy !== undefined ? cfg.initialSpoolEnergy : state.maxSpoolEnergy;
 
   state.seal.x = cfg.seal.x;
   state.seal.y = cfg.seal.y;
